@@ -5,102 +5,172 @@ import { useNavigate } from "react-router-dom";
 const Watchlist = () => {
   const [watchlist, setWatchlist] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
   const navigate = useNavigate();
 
   useEffect(() => {
-    const fetchWatchlist = async () => {
-      try {
-        const token = localStorage.getItem("token");
-        if (!token) {
-          navigate("/login");
-          return;
-        }
-        const res = await api.get("/api/watchlist");
-        setWatchlist(res.data || []);
-      } catch (error) {
-        console.error("Error fetching watchlist:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchWatchlist();
-  }, [navigate]);
+  }, []);
 
-  const handleRemove = async (movieId) => {
+  async function fetchWatchlist() {
+    setLoading(true);
+    setError("");
+
     try {
-      await api.post(`/api/watchlist/remove`, { movieId });
-      setWatchlist((prev) => prev.filter((movie) => movie._id !== movieId));
-    } catch (error) {
-      console.error("Error removing movie from watchlist:", error);
+      const token = localStorage.getItem("token");
+
+      if (!token) {
+        navigate("/login");
+        return;
+      }
+
+      const res = await api.get("/api/watchlist");
+
+      if (!Array.isArray(res.data)) {
+        throw new Error("Invalid server response");
+      }
+
+      setWatchlist(res.data);
+    } catch (err) {
+      console.error("Watchlist Error:", err);
+
+      setError(
+        err?.response?.data?.message ||
+          "Unable to load watchlist. Please try again."
+      );
+    } finally {
+      setLoading(false);
     }
-  };
-
-  const goToMovies = () => {
-    navigate(`/movies`);
-  };
-
-  if (loading) {
-    return <p className="text-center text-lg mt-10">Loading your watchlist...</p>;
   }
 
-  if (watchlist.length === 0) {
+  async function handleRemove(movieId) {
+    if (!movieId) return;
+
+    setError("");
+    setSuccess("");
+
+    try {
+      await api.post("/api/watchlist/remove", { movieId });
+
+      setWatchlist((prev) =>
+        prev.filter((movie) => movie._id !== movieId)
+      );
+
+      setSuccess("Movie removed successfully.");
+
+      setTimeout(() => setSuccess(""), 1500);
+    } catch (err) {
+      console.error("Remove Error:", err);
+
+      setError(
+        err?.response?.data?.message ||
+          "Failed to remove movie."
+      );
+    }
+  }
+
+  function goToMovies() {
+    navigate("/movies");
+  }
+
+  if (loading) {
     return (
-      <div className="text-center mt-20">
-        <h2 className="text-2xl font-semibold mb-3">No movies in your watchlist</h2>
-        <p className="text-gray-500">Add some movies to see them here.</p>
-        <button onClick={goToMovies} className="mt-4 px-4 py-2 bg-blue-600 rounded hover:bg-blue-700 text-white">
-          Browse movies
-        </button>
+      <div className="text-center mt-10 text-lg text-white">
+        Loading your watchlist...
       </div>
     );
   }
 
   return (
     <div className="max-w-7xl mx-auto mt-10 p-4 text-white">
-      <h1 className="text-3xl font-bold mb-6 text-center">My Watchlist</h1>
 
-      <div className="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-        {watchlist.map((movie) => (
-          <div
-            key={movie._id}
-            className="bg-gray-800 shadow-lg rounded-2xl overflow-hidden hover:shadow-2xl transition duration-300"
+      <h1 className="text-3xl font-bold mb-6 text-center">
+        My Watchlist
+      </h1>
+
+      {error && (
+        <div className="mb-4 bg-red-700 p-3 rounded">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="mb-4 bg-green-700 p-3 rounded">
+          {success}
+        </div>
+      )}
+
+      {watchlist.length === 0 ? (
+        <div className="text-center mt-16">
+          <h2 className="text-2xl font-semibold">
+            No movies in your watchlist
+          </h2>
+
+          <p className="text-gray-400 mt-2">
+            Add some movies to see them here.
+          </p>
+
+          <button
+            onClick={goToMovies}
+            className="mt-5 px-5 py-2 bg-blue-600 rounded hover:bg-blue-700"
           >
-            <img
-              src={movie.image || "/no-poster.png"}
-              alt={movie.title}
-              className="w-full h-60 object-cover cursor-pointer"
-              onError={(e) => {
-                e.currentTarget.src = "/no-poster.png";
-              }}
-              onClick={goToMovies}
-            />
+            Browse Movies
+          </button>
+        </div>
+      ) : (
+        <div className="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
 
-            <div className="p-3">
-              <h3 className="font-semibold text-lg mb-2 truncate">{movie.title}</h3>
-              <p className="text-sm text-gray-300 mb-3 line-clamp-2">
-                {movie.description || "No description available."}
-              </p>
+          {watchlist.map((movie) => (
+            <div
+              key={movie._id}
+              className="bg-gray-800 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition"
+            >
+              <img
+                src={movie.image || "/no-poster.png"}
+                alt={movie.title}
+                className="w-full h-60 object-cover cursor-pointer"
+                onError={(e) => {
+                  e.currentTarget.src = "/no-poster.png";
+                }}
+                onClick={goToMovies}
+              />
 
-              <div className="flex justify-between items-center">
-                <button
-                  onClick={goToMovies}
-                  className="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-                >
-                  View
-                </button>
+              <div className="p-3">
 
-                <button
-                  onClick={() => handleRemove(movie._id)}
-                  className="px-3 py-1 bg-red-600 text-white rounded-md hover:bg-red-700"
-                >
-                  Remove
-                </button>
+                <h3 className="font-semibold text-lg truncate">
+                  {movie.title}
+                </h3>
+
+                <p className="text-sm text-gray-300 mt-2 line-clamp-2">
+                  {movie.description || "No description available."}
+                </p>
+
+                <div className="flex justify-between mt-4">
+
+                  <button
+                    onClick={goToMovies}
+                    className="bg-blue-600 px-3 py-1 rounded hover:bg-blue-700"
+                  >
+                    View
+                  </button>
+
+                  <button
+                    onClick={() => handleRemove(movie._id)}
+                    className="bg-red-600 px-3 py-1 rounded hover:bg-red-700"
+                  >
+                    Remove
+                  </button>
+
+                </div>
+
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+
+        </div>
+      )}
     </div>
   );
 };
