@@ -52,7 +52,7 @@ async function addReview(req, res) {
 
     }
 }
-
+console.log("addReview =", typeof addReview);
 module.exports = {
     addReview,
 };
